@@ -81,3 +81,29 @@ func TestQuery_WindowInRequest(t *testing.T) {
 		t.Errorf("window from/to = %s/%s, want 1699999400/1700000000", from, to)
 	}
 }
+
+func TestQuery_NullsAreNotSamples(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name, points string
+		want         float64
+		wantErr      bool
+	}{
+		{name: "null value after a reading", points: "[[1,0.12],[2,null]]", want: 0.12},
+		{name: "only null value", points: "[[1,null]]", wantErr: true},
+		{name: "missing timestamp", points: "[[null,0]]", wantErr: true},
+		{name: "observed zero", points: "[[1,0]]"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"series":[{"pointlist":` + tt.points + `}]}`))
+			}))
+			defer server.Close()
+			p := Provider{BaseURL: server.URL, APIKey: "fixture", AppKey: "fixture", HTTP: server.Client()}
+			got, err := p.Query(t.Context(), "example")
+			if got != tt.want || (err != nil) != tt.wantErr {
+				t.Fatalf("Query() = %v, %v; want %v, error=%v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

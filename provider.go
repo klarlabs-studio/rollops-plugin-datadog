@@ -48,7 +48,7 @@ func (p Provider) window() time.Duration {
 
 type queryResponse struct {
 	Series []struct {
-		Pointlist [][]float64 `json:"pointlist"`
+		Pointlist [][]*float64 `json:"pointlist"`
 	} `json:"series"`
 	Error string `json:"error"`
 }
@@ -90,8 +90,8 @@ func (p Provider) Query(ctx context.Context, query string) (float64, error) {
 	// point with a value present.
 	points := qr.Series[0].Pointlist
 	for i := len(points) - 1; i >= 0; i-- {
-		if len(points[i]) == 2 {
-			return points[i][1], nil
+		if point := points[i]; len(point) == 2 && point[0] != nil && point[1] != nil {
+			return *point[1], nil
 		}
 	}
 	return 0, fmt.Errorf("datadog: query %q returned no usable point", query)
